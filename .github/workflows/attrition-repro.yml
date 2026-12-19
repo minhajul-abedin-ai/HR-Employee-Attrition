@@ -1,0 +1,29 @@
+name: Attrition reproducibility baseline
+
+on:
+  push:
+    paths:
+      - "reproducibility/**"
+      - "tests/test_reproducible_baseline.py"
+      - "requirements-attrition-repro.txt"
+      - ".github/workflows/attrition-repro.yml"
+  pull_request:
+    paths:
+      - "reproducibility/**"
+      - "tests/test_reproducible_baseline.py"
+      - "requirements-attrition-repro.txt"
+      - ".github/workflows/attrition-repro.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-attrition-repro.txt
+      - run: python -m pip install -r requirements-attrition-repro.txt
+      - run: python -m pytest -q tests/test_reproducible_baseline.py
+      - run: python reproducibility/attrition_baseline.py reproducibility/example_attrition.csv --target Attrition --output /tmp/example_metrics.json
