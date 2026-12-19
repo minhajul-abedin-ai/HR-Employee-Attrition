@@ -1,0 +1,13 @@
+Age,Department,OverTime,MonthlyIncome,YearsAtCompany,Attrition
+29,Sales,Yes,3900,2,Yes
+41,Research,No,6200,11,No
+35,Sales,No,5100,7,No
+26,HR,Yes,3200,1,Yes
+48,Research,No,8100,19,No
+31,HR,Yes,3700,3,Yes
+39,Sales,No,5900,9,No
+28,Research,Yes,4100,2,Yes
+44,HR,No,7000,15,No
+33,Sales,Yes,4500,4,Yes
+52,Research,No,9000,23,No
+30,HR,Yes,3600,2,Yes

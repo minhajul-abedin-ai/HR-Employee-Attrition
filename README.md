@@ -89,3 +89,8 @@ Email: Abedin-M1@ulster.ac.uk
 
 License
 This project is for academic and research purposes as part of a university dissertation.
+
+
+## Reproducible leakage-aware baseline
+
+An optional dataset-agnostic Random Forest baseline is available in [`reproducibility/`](reproducibility/). It splits before fitting imputers and encoders, records the split protocol and metrics in JSON, and does not resample data. See [the reproducibility guide](docs/REPRODUCIBLE_ATTRITION_BASELINE.md). The included CSV is synthetic software-test data, not research evidence. This utility does not reproduce the historical metrics above.
