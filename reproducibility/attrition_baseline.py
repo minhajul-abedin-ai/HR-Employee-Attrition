@@ -1,9 +1,4 @@
-"""Leakage-aware, dataset-agnostic employee attrition baseline.
-
-The split happens before fitting imputers, encoders, or the classifier. This
-script deliberately does not perform SMOTE or claim to reproduce historical
-results from the project README.
-"""
+"""Leakage-aware employee attrition baseline with holdout permutation explanations."""
 from __future__ import annotations
 
 import argparse
@@ -15,6 +10,7 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
+from sklearn.inspection import permutation_importance
 from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score, roc_auc_score
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
@@ -27,12 +23,20 @@ def run_experiment(
     drop_columns: list[str] | None = None,
     test_size: float = 0.25,
     random_state: int = 42,
+    permutation_repeats: int = 5,
 ) -> dict[str, Any]:
-    """Fit a preprocessing+RandomForest pipeline using a holdout split."""
+    """Fit preprocessing on training data and explain held-out predictions.
+
+    Permutation importance is computed on raw held-out columns through the
+    complete fitted pipeline. It is a predictive sensitivity measure, not a
+    causal effect or a substitute for SHAP.
+    """
     if target not in frame.columns:
         raise ValueError(f"Target column {target!r} is not present")
     if not 0.1 <= test_size <= 0.5:
         raise ValueError("test_size must be between 0.1 and 0.5")
+    if permutation_repeats < 1:
+        raise ValueError("permutation_repeats must be at least 1")
     if frame.empty or frame[target].isna().any():
         raise ValueError("Dataset must be non-empty and target values cannot be missing")
 
@@ -59,14 +63,14 @@ def run_experiment(
     categorical = [column for column in X_train.columns if column not in numeric]
     transformers = []
     if numeric:
-        numeric_pipe = Pipeline([("imputer", SimpleImputer(strategy="median"))])
-        transformers.append(("numeric", numeric_pipe, numeric))
+        transformers.append(("numeric", Pipeline([
+            ("imputer", SimpleImputer(strategy="median"))
+        ]), numeric))
     if categorical:
-        categorical_pipe = Pipeline([
+        transformers.append(("categorical", Pipeline([
             ("imputer", SimpleImputer(strategy="most_frequent")),
             ("onehot", OneHotEncoder(handle_unknown="ignore")),
-        ])
-        transformers.append(("categorical", categorical_pipe, categorical))
+        ]), categorical))
 
     model = Pipeline([
         ("preprocess", ColumnTransformer(transformers=transformers)),
@@ -99,9 +103,34 @@ def run_experiment(
             "A single holdout estimate is not a substitute for repeated or external validation.",
         ],
     }
-    if y.nunique() == 2 and hasattr(model, "predict_proba"):
+    if y.nunique() == 2:
         probabilities = model.predict_proba(X_test)[:, 1]
         result["metrics"]["roc_auc"] = float(roc_auc_score(y_test, probabilities))
+
+    importance = permutation_importance(
+        model, X_test, y_test, scoring="balanced_accuracy",
+        n_repeats=permutation_repeats, random_state=random_state, n_jobs=1,
+    )
+    ranked = sorted(
+        [
+            {
+                "feature": str(feature),
+                "mean_balanced_accuracy_decrease": float(mean),
+                "std_balanced_accuracy_decrease": float(std),
+            }
+            for feature, mean, std in zip(X.columns, importance.importances_mean, importance.importances_std)
+        ],
+        key=lambda item: item["mean_balanced_accuracy_decrease"],
+        reverse=True,
+    )
+    result["explainability"] = {
+        "method": "permutation importance",
+        "evaluation_partition": "held-out test set",
+        "scoring": "balanced_accuracy",
+        "repeats": permutation_repeats,
+        "features": ranked,
+        "interpretation": "Predictive sensitivity only; not causal and not equivalent to SHAP.",
+    }
     return result
 
 
@@ -112,13 +141,14 @@ def main() -> None:
     parser.add_argument("--drop-columns", default="", help="Comma-separated identifier/leakage columns to exclude")
     parser.add_argument("--test-size", type=float, default=0.25)
     parser.add_argument("--random-state", type=int, default=42)
+    parser.add_argument("--permutation-repeats", type=int, default=5)
     parser.add_argument("--output", type=Path, default=Path("attrition_metrics.json"))
     args = parser.parse_args()
     frame = pd.read_csv(args.csv)
     result = run_experiment(
         frame, args.target,
         [item.strip() for item in args.drop_columns.split(",") if item.strip()],
-        args.test_size, args.random_state,
+        args.test_size, args.random_state, args.permutation_repeats,
     )
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
