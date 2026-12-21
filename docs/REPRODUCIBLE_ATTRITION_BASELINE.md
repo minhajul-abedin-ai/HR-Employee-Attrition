@@ -1,6 +1,6 @@
-# Reproducible attrition baseline
+# Reproducible attrition baseline and permutation explanations
 
-This optional baseline adds a transparent, dataset-agnostic evaluation path. It does **not** replace the original dissertation pipeline or claim to reproduce the historical metrics in the repository README.
+This optional baseline adds a transparent, dataset-agnostic evaluation path. It does **not** replace the original dissertation pipeline or claim to reproduce historical metrics in the repository README.
 
 ## Setup
 
@@ -19,12 +19,12 @@ python reproducibility/attrition_baseline.py reproducibility/example_attrition.c
 pytest -q tests/test_reproducible_baseline.py
 ```
 
-The CSV is a tiny synthetic software fixture, not an empirical HR dataset and not suitable for drawing scientific conclusions.
+The CSV is a tiny synthetic software fixture, not an empirical HR dataset and not suitable for scientific conclusions.
 
 ## Run on a locally held dataset
 
 ```bash
-python reproducibility/attrition_baseline.py /path/to/private_hr_data.csv --target Attrition --drop-columns EmployeeNumber,EmployeeId --random-state 42 --output local_metrics.json
+python reproducibility/attrition_baseline.py /path/to/private_hr_data.csv --target Attrition --drop-columns EmployeeNumber,EmployeeId --random-state 42 --permutation-repeats 10 --output local_metrics.json
 ```
 
 Do not commit private employee-level records or generated reports containing personal data. Inspect feature columns for identifiers, post-outcome variables, proxies and other domain-known leakage before running. The CLI cannot infer every form of semantic leakage.
@@ -37,8 +37,15 @@ Do not commit private employee-level records or generated reports containing per
 - Fit a class-weighted Random Forest; no resampling is performed.
 - Report accuracy, balanced accuracy, macro-F1 and binary ROC-AUC where defined.
 - Fix the random seed and record split sizes, feature names and exclusions in the JSON report.
+- Calculate permutation importance on the held-out test partition using balanced accuracy; repeat shuffling with a fixed seed.
 
-This is a single holdout baseline. For research claims, add repeated or nested cross-validation, calibration, confidence intervals, subgroup analysis, external validation and a pre-registered leakage review. SHAP explanations should be generated only after validating the final model and should not be interpreted as causal effects.
+## Interpreting explanations
+
+Permutation importance measures how much a fitted model's held-out balanced accuracy changes when one raw feature column is shuffled. The report includes the mean and standard deviation across repeats. Correlated features can share or mask importance, and small test sets can produce noisy estimates. Negative importance is possible.
+
+This is a predictive sensitivity analysis, **not a causal effect** and not a SHAP value. It does not explain an individual employee's prediction. Use SHAP only in a separately validated extension and preserve its model/background-data assumptions.
+
+This is a single holdout baseline. For research claims, add repeated or nested cross-validation, calibration, confidence intervals, subgroup analysis, external validation and a pre-registered leakage review.
 
 ## Research provenance
 
