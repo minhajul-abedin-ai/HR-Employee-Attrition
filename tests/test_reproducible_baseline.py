@@ -6,10 +6,10 @@ from reproducibility.attrition_baseline import run_experiment
 
 def sample_frame():
     return pd.DataFrame({
-        "age": [25, 26, 40, 42, 31, 50, 29, 45, 33, 48, 27, 51],
-        "department": ["A", "A", "B", "B", "A", "B"] * 2,
-        "employee_id": list(range(12)),
-        "attrition": ["yes", "yes", "no", "no", "yes", "no"] * 2,
+        "age": [25, 26, 40, 42, 31, 50, 29, 45, 33, 48, 27, 51, 36, 47, 28, 53],
+        "department": ["A", "A", "B", "B", "A", "B", "C", "C"] * 2,
+        "employee_id": list(range(16)),
+        "attrition": ["yes", "yes", "no", "no", "yes", "no", "no", "yes"] * 2,
     })
 
 
@@ -23,7 +23,7 @@ def test_split_is_deterministic_and_reports_excluded_identifiers():
     assert set(first["metrics"]) >= {"accuracy", "balanced_accuracy", "macro_f1", "roc_auc"}
 
 
-def test_preprocessing_pipeline_handles_missing_and_unseen_categories():
+def test_preprocessing_pipeline_handles_missing_values():
     frame = sample_frame()
     frame.loc[0, "age"] = None
     frame.loc[0, "department"] = None
@@ -51,3 +51,18 @@ def test_permutation_explanations_cover_raw_features_and_are_reproducible():
     assert explanation["evaluation_partition"] == "held-out test set"
     assert {item["feature"] for item in explanation["features"]} == {"age", "department"}
     assert all("mean_balanced_accuracy_decrease" in item for item in explanation["features"])
+
+
+def test_optional_tree_shap_exports_global_and_local_contributions_without_raw_rows():
+    frame = sample_frame()
+    result = run_experiment(
+        frame, "attrition", ["employee_id"], random_state=19,
+        include_shap=True, shap_background_size=4, shap_max_examples=2,
+    )
+    explanation = result["shap"]
+    assert explanation["method"] == "TreeSHAP"
+    assert explanation["explained_class"] == "yes"
+    assert len(explanation["local_explanations"]) == 2
+    assert explanation["global_mean_absolute_shap"]
+    assert "age" not in explanation["local_explanations"][0]
+    assert all("shap_value" in item for item in explanation["local_explanations"][0]["top_contributions"])
