@@ -1,0 +1,3 @@
+# Optional TreeSHAP environment; base dependencies are pinned separately.
+-r requirements-attrition-repro.txt
+shap==0.48.0
