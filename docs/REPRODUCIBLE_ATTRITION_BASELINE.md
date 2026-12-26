@@ -1,54 +1,55 @@
-# Reproducible attrition baseline and permutation explanations
+# Reproducible attrition baseline, permutation importance and TreeSHAP
 
-This optional baseline adds a transparent, dataset-agnostic evaluation path. It does **not** replace the original dissertation pipeline or claim to reproduce historical metrics in the repository README.
+This optional baseline is a software reproducibility utility. It does **not** replace the dissertation pipeline or reproduce historical metrics in the repository README.
 
-## Setup
-
-Use a dedicated environment so the existing dashboard dependencies are not changed:
+## Base setup and synthetic smoke example
 
 ```bash
 python -m venv .venv-attrition
 source .venv-attrition/bin/activate  # Windows: .venv-attrition\\Scripts\\activate
 python -m pip install -r requirements-attrition-repro.txt
-```
-
-## Run the public synthetic example
-
-```bash
 python reproducibility/attrition_baseline.py reproducibility/example_attrition.csv --target Attrition --output example_metrics.json
 pytest -q tests/test_reproducible_baseline.py
 ```
 
-The CSV is a tiny synthetic software fixture, not an empirical HR dataset and not suitable for scientific conclusions.
+The checked-in CSV is synthetic software-test data, not an empirical HR dataset.
+
+## Optional TreeSHAP
+
+Install the isolated optional manifest:
+
+```bash
+python -m pip install -r requirements-attrition-shap.txt
+python reproducibility/attrition_baseline.py reproducibility/example_attrition.csv --target Attrition --shap --shap-background-size 100 --shap-max-examples 10 --output example_shap_metrics.json
+```
+
+TreeSHAP is computed for the fitted Random Forest after transforming training and held-out rows with the training-fitted preprocessing pipeline. The interventional background is sampled deterministically from training rows only. The implementation currently supports binary classification and explains the second class in the classifier's sorted class order. It exports global mean absolute SHAP values and a bounded number of local contribution lists. Local exports contain feature names and contributions, not raw employee values or identifiers.
+
+The optional CI workflow installs the SHAP manifest and runs the synthetic smoke example. That validates software compatibility only; it does not reproduce dissertation findings.
 
 ## Run on a locally held dataset
 
 ```bash
-python reproducibility/attrition_baseline.py /path/to/private_hr_data.csv --target Attrition --drop-columns EmployeeNumber,EmployeeId --random-state 42 --permutation-repeats 10 --output local_metrics.json
+python reproducibility/attrition_baseline.py /path/to/private_hr_data.csv --target Attrition --drop-columns EmployeeNumber,EmployeeId --random-state 42 --permutation-repeats 10 --shap --output local_metrics.json
 ```
 
-Do not commit private employee-level records or generated reports containing personal data. Inspect feature columns for identifiers, post-outcome variables, proxies and other domain-known leakage before running. The CLI cannot infer every form of semantic leakage.
+Keep private employee-level data and generated reports local. Review identifiers, post-outcome fields, proxies and domain-known leakage before fitting. The CLI cannot detect every semantic leakage risk.
 
-## Evaluation protocol
+## Evaluation protocol and interpretation
 
-- Split rows before fitting preprocessing.
-- Fit median numeric imputation and most-frequent categorical imputation on training rows only.
-- Fit one-hot encoding on training rows; unseen test categories are ignored.
-- Fit a class-weighted Random Forest; no resampling is performed.
-- Report accuracy, balanced accuracy, macro-F1 and binary ROC-AUC where defined.
-- Fix the random seed and record split sizes, feature names and exclusions in the JSON report.
-- Calculate permutation importance on the held-out test partition using balanced accuracy; repeat shuffling with a fixed seed.
+- Split before fitting numeric/categorical imputers, one-hot encoders and the classifier.
+- Use a class-weighted Random Forest without resampling.
+- Report accuracy, balanced accuracy, macro-F1 and binary ROC-AUC.
+- Compute permutation importance on the held-out test partition using balanced accuracy.
+- Compute TreeSHAP with a deterministic training-only background sample.
+- Record the fixed random seed, split sizes, feature exclusions and explanation settings.
 
-## Interpreting explanations
+Permutation importance measures predictive sensitivity, not causality. SHAP describes the fitted model relative to its selected background distribution; it does not establish causal effects or employee intent. Correlated features and background selection can change attribution. A single holdout is not external validation.
 
-Permutation importance measures how much a fitted model's held-out balanced accuracy changes when one raw feature column is shuffled. The report includes the mean and standard deviation across repeats. Correlated features can share or mask importance, and small test sets can produce noisy estimates. Negative importance is possible.
-
-This is a predictive sensitivity analysis, **not a causal effect** and not a SHAP value. It does not explain an individual employee's prediction. Use SHAP only in a separately validated extension and preserve its model/background-data assumptions.
-
-This is a single holdout baseline. For research claims, add repeated or nested cross-validation, calibration, confidence intervals, subgroup analysis, external validation and a pre-registered leakage review.
+Do not use model outputs as automatic employment decisions. Any real HR use requires lawful governance, privacy review, subgroup/fairness assessment and meaningful human oversight.
 
 ## Research provenance
 
-The project README describes an explainable employee-attrition framework using IBM HR Analytics, Kaggle HR and Employee Churn datasets, with Random Forest and SHAP. The current script is an independent reproducibility utility based on that project scope; it does not assert that the reported historical metrics have been reproduced.
+The repository README describes an explainable employee-attrition framework using IBM HR Analytics, Kaggle HR and Employee Churn datasets, Random Forest and SHAP. This optional implementation is an independently documented baseline utility, not a reproduction of historical reported metrics.
 
 Project: https://github.com/minhajul-abedin-ai/HR-Employee-Attrition
