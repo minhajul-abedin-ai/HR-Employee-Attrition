@@ -1,0 +1,32 @@
+name: Optional attrition TreeSHAP smoke test
+
+on:
+  push:
+    paths:
+      - "reproducibility/**"
+      - "tests/test_reproducible_baseline.py"
+      - "requirements-attrition-shap.txt"
+      - ".github/workflows/attrition-shap.yml"
+  pull_request:
+    paths:
+      - "reproducibility/**"
+      - "tests/test_reproducible_baseline.py"
+      - "requirements-attrition-shap.txt"
+      - ".github/workflows/attrition-shap.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  shap-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-attrition-shap.txt
+      - run: python -m pip install -r requirements-attrition-shap.txt
+      - run: python -m pytest -q tests/test_reproducible_baseline.py
+      - run: python reproducibility/attrition_baseline.py reproducibility/example_attrition.csv --target Attrition --shap --output /tmp/example_shap_metrics.json
