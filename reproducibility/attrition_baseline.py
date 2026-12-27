@@ -51,6 +51,7 @@ def _tree_shap_summary(model: Pipeline, X_train: pd.DataFrame, X_test: pd.DataFr
     explainer = shap.TreeExplainer(
         classifier, data=np.asarray(background),
         feature_perturbation="interventional", model_output="raw",
+        check_additivity=True,
     )
     raw_values = explainer.shap_values(np.asarray(evaluation), check_additivity=False)
     if isinstance(raw_values, list):
