@@ -54,6 +54,7 @@ def test_permutation_explanations_cover_raw_features_and_are_reproducible():
 
 
 def test_optional_tree_shap_exports_global_and_local_contributions_without_raw_rows():
+    pytest.importorskip("shap", reason="TreeSHAP is an optional dependency")
     frame = sample_frame()
     result = run_experiment(
         frame, "attrition", ["employee_id"], random_state=19,

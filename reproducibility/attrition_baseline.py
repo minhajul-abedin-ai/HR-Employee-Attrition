@@ -17,13 +17,14 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
+from reproducibility.shap_validation import validate_sample_limits
+
 
 def _tree_shap_summary(model: Pipeline, X_train: pd.DataFrame, X_test: pd.DataFrame,
                        random_state: int, background_size: int = 100,
                        max_examples: int = 10) -> dict[str, Any]:
     """Return global and bounded local TreeSHAP values without raw row values."""
-    if background_size < 1 or max_examples < 1:
-        raise ValueError("SHAP sample limits must be positive integers")
+    validate_sample_limits(background_size, max_examples)
     classifier = model.named_steps["classifier"]
     classes = list(classifier.classes_)
     if len(classes) != 2:
